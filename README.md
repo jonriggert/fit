@@ -48,7 +48,7 @@ Most fitness apps optimize for intensity, data overload, and daily streaks — w
 * **Zero Dependencies:** One self-contained `index.html` (vanilla HTML, CSS, and JavaScript) — no frameworks, no bundler, no backend servers, no tracking.
 * **Matched `Start ↔ Finish` Visuals:** 24 matched 4:3 garage frames (`images/*_a.jpg` & `*_b.jpg`) that calmly crossfade every 2.5 seconds (tap any frame to pause/toggle; respects `prefers-reduced-motion`; supports optional looping `.mp4` drop-ins).
 * **Guided Timer & Calm Audio:** Full-screen guided mode with Web Audio synthesized singing-bowl chimes, optional voice cues (`speechSynthesis`), live weight/rep steppers, and Screen Wake Lock so your phone stays awake between sets.
-* **Local-First Persistence:** Automatic `localStorage` saving with 1-tap JSON Export/Import backup and native Light/Dark/Auto theming.
+* **Local-First Persistence + Cloudflare Sync:** Automatic `localStorage` saving with optional multi-device sync via a private Cloudflare Worker + KV (`fit-api.jonriggert.com`), plus 1-tap JSON Export/Import backup and native Light/Dark/Auto theming.
 * **Hosting:** Static GitHub Pages behind Cloudflare DNS.
 
 ---

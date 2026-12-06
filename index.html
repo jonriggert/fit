@@ -210,6 +210,7 @@ ul.cues{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:3px;f
 .note{font-size:.82rem;color:var(--muted)}
 .toast{font-size:.92rem;color:var(--ok);font-weight:700;min-height:1.3em}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sync-in{flex:1;min-width:150px;font:600 .86rem var(--font);padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--fg)}
 
 /* Guided Overlay */
 .run{
@@ -584,14 +585,76 @@ const DOSE_QUICK=[
 ];
 const seqMinutes=steps=>Math.max(1,Math.round(steps.reduce((a,x)=>a+(x.t||x.reps*x.tempo.reduce((b,p)=>b+PL(p)[1],0)),0)/60*2)/2);
 
-const state={sessions:ls.get("gs-sessions",[]),resets:ls.get("gs-resets",{})};
+const SYNC_API="https://fit-api.jonriggert.com/state";
+const state={sessions:ls.get("gs-sessions",[]),resets:ls.get("gs-resets",{}),deletedIds:ls.get("gs-deleted",[])};
+let syncKey=ls.get("gs-sync-key","");
+let syncStatus=syncKey?"Connecting…":"Not connected (local-only)";
+let syncTimer=null;
+function syncTime(){return new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+function setSyncStatus(msg){syncStatus=msg;const el=document.getElementById("sync-status");if(el)el.textContent=msg}
+function mergeRemote(rem){
+  const del=new Set([...(state.deletedIds||[]),...(Array.isArray(rem?.deletedIds)?rem.deletedIds:[])]);
+  const byId=new Map();
+  (Array.isArray(rem?.sessions)?rem.sessions:[]).forEach(x=>{if(x&&x.id&&!del.has(x.id))byId.set(x.id,x)});
+  state.sessions.forEach(x=>{if(x&&x.id&&!del.has(x.id))byId.set(x.id,x)});
+  const nextSessions=[...byId.values()].sort((a,b)=>(a.at||"")<(b.at||"")?-1:1);
+  const nextResets={...(rem?.resets&&typeof rem.resets==="object"?rem.resets:{}),...state.resets};
+  const nextDel=[...del];
+  const prevLocal=JSON.stringify({s:state.sessions,r:state.resets,d:state.deletedIds});
+  const nextLocal=JSON.stringify({s:nextSessions,r:nextResets,d:nextDel});
+  const remCanon=JSON.stringify({
+    s:(Array.isArray(rem?.sessions)?rem.sessions:[]).filter(x=>x&&x.id&&!del.has(x.id)).sort((a,b)=>(a.at||"")<(b.at||"")?-1:1),
+    r:rem?.resets&&typeof rem.resets==="object"?rem.resets:{},
+    d:[...(Array.isArray(rem?.deletedIds)?rem.deletedIds:[])].sort()
+  });
+  const mergedCanon=JSON.stringify({s:nextSessions,r:nextResets,d:[...nextDel].sort()});
+  if(prevLocal!==nextLocal){
+    state.sessions=nextSessions;state.resets=nextResets;state.deletedIds=nextDel;
+    ls.set("gs-sessions",state.sessions);ls.set("gs-resets",state.resets);ls.set("gs-deleted",state.deletedIds);
+    render();
+  }
+  return remCanon!==mergedCanon;
+}
+async function pushSync(){
+  if(!syncKey)return;
+  setSyncStatus("Saving to Cloudflare…");
+  try{
+    const res=await fetch(SYNC_API,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json","X-Sync-Key":syncKey},
+      body:JSON.stringify({version:5,sessions:state.sessions,resets:state.resets,deletedIds:state.deletedIds})
+    });
+    if(res.status===401){setSyncStatus("Invalid sync key");return}
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    setSyncStatus("Synced · "+syncTime());
+  }catch{
+    setSyncStatus("Offline — saved locally");
+  }
+}
+async function pullSync(){
+  if(!syncKey)return;
+  setSyncStatus("Syncing…");
+  try{
+    const res=await fetch(SYNC_API,{headers:{"X-Sync-Key":syncKey}});
+    if(res.status===401){setSyncStatus("Invalid sync key");return}
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const rem=await res.json();
+    const needPush=mergeRemote(rem);
+    if(needPush)await pushSync();
+    else setSyncStatus("Synced · "+syncTime());
+  }catch{
+    setSyncStatus("Offline — saved locally");
+  }
+}
+function schedulePush(){if(!syncKey)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,400)}
+
 function today(d=new Date()){const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)}
 function weekStart(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);const w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x}
 function parseDay(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
 function sorted(){return [...state.sessions].sort((a,b)=>(a.at||"")<(b.at||"")?-1:1)}
-function saveSession(s){s.id="l"+Date.now();state.sessions.push(s);ls.set("gs-sessions",state.sessions);render()}
-function removeSession(id){state.sessions=state.sessions.filter(s=>s.id!==id);ls.set("gs-sessions",state.sessions);render()}
-function markReset(){const d=today();if(state.resets[d])return;state.resets[d]=true;ls.set("gs-resets",state.resets);render()}
+function saveSession(s){s.id="l"+Date.now();state.sessions.push(s);ls.set("gs-sessions",state.sessions);render();schedulePush()}
+function removeSession(id){state.sessions=state.sessions.filter(s=>s.id!==id);if(id&&!state.deletedIds.includes(id)){state.deletedIds.push(id);ls.set("gs-deleted",state.deletedIds)}ls.set("gs-sessions",state.sessions);render();schedulePush()}
+function markReset(){const d=today();if(state.resets[d])return;state.resets[d]=true;ls.set("gs-resets",state.resets);render();schedulePush()}
 
 function nextWorkout(){const s=sorted();if(!s.length)return "A";return s[s.length-1].workout==="A"?"B":"A"}
 function nightMode(withToday){
@@ -634,6 +697,13 @@ function h(tag,props={},...kids){
 }
 
 const params=new URLSearchParams(location.search);
+if(params.get("sync")){
+  syncKey=params.get("sync").trim();
+  ls.set("gs-sync-key",syncKey);
+  params.delete("sync");
+  const clean=location.pathname+(params.toString()?"?"+params.toString():"")+location.hash;
+  history.replaceState({},"",clean);
+}
 let tab=ls.get("gs-tab",null);
 if(params.get("tab")&&["reset","A","B","prog"].includes(params.get("tab")))tab=params.get("tab");
 else if(params.get("nfc")==="1")tab=nightMode(false)==="lift"?nextWorkout():"reset";
@@ -892,7 +962,7 @@ function exportBackup(){
 }
 function importBackup(file,msg){
   if(!file)return;const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d.sessions))state.sessions=d.sessions;if(d.resets)state.resets=d.resets;ls.set("gs-sessions",state.sessions);ls.set("gs-resets",state.resets);render();msg.textContent="Restored "+state.sessions.length+" sessions."}catch{msg.textContent="Invalid backup file."}};
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d.sessions))state.sessions=d.sessions;if(d.resets)state.resets=d.resets;if(Array.isArray(d.deletedIds)){state.deletedIds=d.deletedIds;ls.set("gs-deleted",state.deletedIds)}ls.set("gs-sessions",state.sessions);ls.set("gs-resets",state.resets);render();schedulePush();msg.textContent="Restored "+state.sessions.length+" sessions."}catch{msg.textContent="Invalid backup file."}};
   r.readAsText(file);
 }
 function doseGrid(){
@@ -930,8 +1000,19 @@ function renderProg(){
     h("div",{class:"cards-grid"},
       h("div",{class:"section"},h("div",{class:"eyebrow"},"Working Weights (Target: +4 Steps by Jun 2027)"),h("div",{class:"hist"},best.flat().map(t=>h("span",{},t)))),
       h("div",{class:"section"},
-        h("div",{class:"eyebrow"},"Device Storage & Backup"),
-        h("p",{class:"note"},"Weights and sessions save automatically in this browser. Export/Import is only needed if you switch phones or clear Safari data."),
+        h("div",{class:"eyebrow"},"Cloudflare Sync & Backup"),
+        h("p",{class:"note",id:"sync-status"},syncStatus),
+        (()=>{
+          const keyIn=h("input",{class:"sync-in",type:"password",placeholder:"Paste sync key…",value:syncKey,"aria-label":"Cloudflare Sync Key"});
+          const btns=[
+            h("button",{class:"btn small primary",onclick:()=>{
+              const v=keyIn.value.trim();if(!v)return;
+              syncKey=v;ls.set("gs-sync-key",syncKey);pullSync();render();
+            }},syncKey?"Sync Now":"Connect")
+          ];
+          if(syncKey)btns.push(h("button",{class:"btn small",onclick:()=>{syncKey="";ls.set("gs-sync-key","");setSyncStatus("Not connected (local-only)");render()}},"Disconnect"));
+          return h("div",{class:"row"},keyIn,...btns);
+        })(),
         h("div",{class:"row"},
           h("button",{class:"btn small",onclick:exportBackup},"Export Backup"),
           h("button",{class:"btn small",onclick:()=>fileIn.click()},"Import Backup"),
@@ -1136,6 +1217,9 @@ document.getElementById("dock-voice").onclick=()=>{
 syncSoundBtn();
 
 render();
+if(syncKey)pullSync();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&syncKey)pullSync()});
+window.addEventListener("online",()=>{if(syncKey)pullSync()});
 </script>
 </body>
 </html>
