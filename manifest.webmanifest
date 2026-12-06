@@ -1,0 +1,17 @@
+{
+  "name": "Garage Fitness & Shoulder Reset",
+  "short_name": "Fitness",
+  "description": "Garage Workouts A/B, TRX & Bowflex progression, and CoxHealth Scapular Reset.",
+  "start_url": "./?nfc=1",
+  "display": "standalone",
+  "background_color": "#12201f",
+  "theme_color": "#12201f",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
