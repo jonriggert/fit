@@ -1,44 +1,60 @@
-# fit.jonriggert.com — Cloudflare Transfer + GitHub Pages Setup
+# Fitness — Garage Strength & Daily Stretch
 
-## 1. Transfer `jonriggert.com` from Porkbun → Cloudflare (~5 min)
-Doing Cloudflare first saves a double DNS migration and adds **+1 full year** onto your ~Jan 4, 2027 expiration date (zero lost days, wholesale ~$10.44/yr renewal):
+A calm, zero-clutter, single-file web app for sustainable home-garage strength training and daily postural mobility — live at **[fit.jonriggert.com](https://fit.jonriggert.com)**.
 
-1. **Activate Cloudflare DNS immediately:**
-   - In **Cloudflare Dashboard**, click **Add a domain** → `jonriggert.com` → select the **Free** plan.
-   - Copy the 2 Cloudflare nameservers and paste them into **Porkbun** (`jonriggert.com` → **Authoritative Nameservers**). DNS goes live on Cloudflare in ~5–15 minutes.
-2. **Start Registrar Transfer:**
-   - In **Porkbun**, turn **Transfer Lock OFF** (and temporarily disable WHOIS privacy only if Cloudflare prompts for it) and copy your **Auth / EPP Code**.
-   - In **Cloudflare** → **Domain Registration → Transfer Domains**, select `jonriggert.com`, paste the Auth Code, and confirm. *(In Porkbun's transfer email/dashboard, you can click "Approve/Expedite" so it finishes in ~15 min instead of waiting 5 days).*
-3. **Add the `fit` Subdomain Record in Cloudflare DNS:**
-   - **Type:** `CNAME`
-   - **Name:** `fit`
-   - **Target:** `<your-github-username>.github.io`
-   - **Proxy status:** **DNS only (grey cloud)** — lets GitHub Pages automatically issue and renew the Let's Encrypt HTTPS certificate cleanly.
+Built for real life (and an ADHD brain): no accounts, no subscriptions, no social feeds, no streak guilt, and no endless menus. Tap a single garage NFC sticker, do ~16 minutes of strength or ~5 minutes of mobility, and walk back inside feeling better than when you walked out.
+
+![Workout B View](docs/workout.png)
 
 ---
 
-## 2. Publish the App Bundle to GitHub Pages (~2 min in Safari)
-1. Go to `https://github.com/new` and create a **Public** repository named **`fit`**.
-2. Click **uploading an existing file** and drag in everything inside this `fit-jonriggert-com/` folder (**including the `images/` folder** with all 24 `.jpg` frames, `index.html`, `manifest.webmanifest`, `icon.svg`, `CNAME`, and `.nojekyll`), then click **Commit changes**.
-3. Go to **Settings → Pages**:
-   - **Source:** `Deploy from a branch` → Branch `main` / `/ (root)` → **Save**.
-   - Confirm **Custom domain** reads `fit.jonriggert.com` and check **Enforce HTTPS** once the cert finishes provisioning.
+## Design Philosophy & Behavioral Logic
+
+Most fitness apps optimize for intensity, data overload, and daily streaks — which makes them brittle the first time life gets busy. This app is built around a different set of rules:
+
+* **The `4 · 4 · 4` Constraint:** Strictly 4 daily stretches (~5 min), 4 lifts in Workout A (~16 min), and 4 lifts in Workout B (~16 min) — 12 total moves, zero extra-drills drawers, zero decision fatigue.
+* **Refreshing-First Training:** Every set aims to leave **2–3 smooth reps in reserve** (~7/10 effort). The goal is energy, longevity, and a pain-free frame — not grinding to failure.
+* **Point-of-Action Cue (Single NFC Tag):** Opening `https://fit.jonriggert.com/?nfc=1` (via an iPhone Apple Shortcuts NFC automation on the garage wall) skips navigation and lands directly on tonight's turn (**Workout A**, **Workout B**, or **5-Min Stretch**).
+* **Built-In Bad-Day Versions:** Every routine includes a 1-tap minimum effective dose (**Bad Day · Pair 1 Only ~7 min** or **2-Min Quick Reset**) because *something beats nothing* on low-energy days.
+* **Messy Continuity (Zero Streak Shame):** The **30-Session Scoreboard** counts total sessions completed — missed days never reset you to Day 1. Comeback speed matters more than perfection.
+* **Approachable Progressions:** Equipment-aware `[−]/[+]` steppers (matching Bowflex 552 dumbbell increments, adjustable kettlebell weights, and TRX floor marks) use double progression (8–12 reps) plus natural skill graduations (e.g., *Floor Glute Bridge → Dumbbell RDL* once 35+ lb feels easy).
+
+![Progress & 30-Session Scoreboard](docs/progress.png)
 
 ---
 
-## 3. Garage NFC Tag & Home Screen (~1 min)
-1. Write a standard **URL** record (via *NFC Tools* or Apple Shortcuts) to your single garage NFC sticker:
-   - `https://fit.jonriggert.com/?nfc=1`
-2. Open `https://fit.jonriggert.com` in Safari on your iPhone (and iPad if used in the garage) → **Share → Add to Home Screen**.
+## The Program
+
+**Equipment:** Adjustable dumbbells (Bowflex 552 increments), adjustable kettlebell, TRX suspension straps, flat bench, and a doorway/wall.
+
+### Workout A (~16 min · 2 Supersets)
+* **Pair 1 (`3 sets`):** Dumbbell Bench Press + TRX Low Row
+* **Pair 2 (`3 sets`):** TRX Squat to Bench + Dumbbell Bicep Curls
+
+### Workout B (~16 min · 2 Supersets)
+* **Pair 1 (`3 sets`):** Neutral-Grip Scaption Press + TRX Face Pull
+* **Pair 2 (`3 sets`):** Floor Glute Bridge *(graduates to Dumbbell RDL)* + Kettlebell Suitcase Carry (`30s`/hand)
+
+### Daily 5-Minute Postural & Trap Reset
+1. **Couch / Bench Hip-Flexor Stretch** (`40s` per side)
+2. **Open Book T-Spine Rotation** (`3` slow sweeps per side, `5s` exhale)
+3. **Doorway Pec Opener** (`2 × 30s`)
+4. **Scapular Wall Slides** (`8` slow reps with `3s` top hold)
 
 ---
 
-## 4. Later (Dec 21+ Post-Freeze): Connecting Your $10/mo Google Cloud Credits (`gemini-api`)
-When you're ready to generate *Vacuum Game* 3D showroom textures, Lyria 3.5 70s game-show music, or *Slow Drip Café* media using your Google AI Pro $10/mo Cloud credits (zero Homebrew needed — installs one binary alongside `~/.local/bin/agy` and stores the key in macOS Keychain):
-1. Create an API key at `https://aistudio.google.com/apikey` linked to your billed Google Cloud project.
-2. Run:
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh | bash
-   ~/.local/bin/gemini-api configure --api-key "YOUR_KEY_HERE"
-   ~/.local/bin/gemini-api whoami
-   ```
+## Technical Architecture
+
+* **Zero Dependencies:** One self-contained `index.html` (vanilla HTML, CSS, and JavaScript) — no frameworks, no bundler, no backend servers, no tracking.
+* **Matched `Start ↔ Finish` Visuals:** 24 matched 4:3 garage frames (`images/*_a.jpg` & `*_b.jpg`) that calmly crossfade every 2.5 seconds (tap any frame to pause/toggle; respects `prefers-reduced-motion`; supports optional looping `.mp4` drop-ins).
+* **Guided Timer & Calm Audio:** Full-screen guided mode with Web Audio synthesized singing-bowl chimes, optional voice cues (`speechSynthesis`), live weight/rep steppers, and Screen Wake Lock so your phone stays awake between sets.
+* **Local-First Persistence:** Automatic `localStorage` saving with 1-tap JSON Export/Import backup and native Light/Dark/Auto theming.
+* **Hosting:** Static GitHub Pages behind Cloudflare DNS.
+
+---
+
+## Using It Yourself
+
+1. Fork or clone this repository and enable **GitHub Pages** on `main` (`/ (root)`).
+2. *(Optional)* Create an iPhone **Shortcuts Personal Automation** triggered by a garage NFC sticker with the **Open URLs** action pointing to `https://<your-site>/?nfc=1`.
+3. Customize the `EX`, `WORK`, and `START` objects in `index.html` to match your own equipment and starting weights.
