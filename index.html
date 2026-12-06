@@ -211,6 +211,8 @@ ul.cues{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:3px;f
 .toast{font-size:.92rem;color:var(--ok);font-weight:700;min-height:1.3em}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sync-in{flex:1;min-width:150px;font:600 .86rem var(--font);padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--fg)}
+.sync-flag{display:inline-flex;align-items:center;gap:6px;font:700 .78rem var(--font);padding:6px 12px;border-radius:999px;border:1.5px solid var(--warm);background:color-mix(in srgb,var(--warm) 14%,var(--surface));color:var(--fg);cursor:pointer}
+.sync-flag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warm);flex:0 0 auto}
 
 /* Guided Overlay */
 .run{
@@ -268,7 +270,10 @@ ul.cues{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:3px;f
       <div class="eyebrow">4 Stretches · 4 Lifts in A · 4 Lifts in B</div>
       <button class="btn small" id="theme-btn" style="padding:5px 12px;font-size:.75rem">Appearance: Auto</button>
     </div>
-    <h1>Fitness</h1>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h1>Fitness</h1>
+      <button class="sync-flag" id="sync-flag" hidden type="button"></button>
+    </div>
     <div class="hero">
       <div class="tonight">
         <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1">
@@ -588,10 +593,23 @@ const seqMinutes=steps=>Math.max(1,Math.round(steps.reduce((a,x)=>a+(x.t||x.reps
 const SYNC_API="https://fit-api.jonriggert.com/state";
 const state={sessions:ls.get("gs-sessions",[]),resets:ls.get("gs-resets",{}),deletedIds:ls.get("gs-deleted",[])};
 let syncKey=ls.get("gs-sync-key","");
+let syncState=syncKey?"syncing":"disconnected";
 let syncStatus=syncKey?"Connecting…":"Not connected (local-only)";
 let syncTimer=null;
 function syncTime(){return new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
-function setSyncStatus(msg){syncStatus=msg;const el=document.getElementById("sync-status");if(el)el.textContent=msg}
+function updateSyncFlag(){
+  const flag=document.getElementById("sync-flag");if(!flag)return;
+  if(syncState==="disconnected"){flag.hidden=false;flag.textContent="Cloud sync off · Tap to connect"}
+  else if(syncState==="invalid"){flag.hidden=false;flag.textContent="Sync key invalid · Tap to fix"}
+  else if(syncState==="offline"){flag.hidden=false;flag.textContent="Offline · Saved locally"}
+  else{flag.hidden=true}
+}
+function setSyncStatus(msg,nextState){
+  syncStatus=msg;
+  if(nextState)syncState=nextState;
+  const el=document.getElementById("sync-status");if(el)el.textContent=msg;
+  updateSyncFlag();
+}
 function mergeRemote(rem){
   const del=new Set([...(state.deletedIds||[]),...(Array.isArray(rem?.deletedIds)?rem.deletedIds:[])]);
   const byId=new Map();
@@ -616,34 +634,34 @@ function mergeRemote(rem){
   return remCanon!==mergedCanon;
 }
 async function pushSync(){
-  if(!syncKey)return;
-  setSyncStatus("Saving to Cloudflare…");
+  if(!syncKey){setSyncStatus("Not connected (local-only)","disconnected");return}
+  setSyncStatus("Saving to Cloudflare…","syncing");
   try{
     const res=await fetch(SYNC_API,{
       method:"PUT",
       headers:{"Content-Type":"application/json","X-Sync-Key":syncKey},
       body:JSON.stringify({version:5,sessions:state.sessions,resets:state.resets,deletedIds:state.deletedIds})
     });
-    if(res.status===401){setSyncStatus("Invalid sync key");return}
+    if(res.status===401){setSyncStatus("Invalid sync key","invalid");return}
     if(!res.ok)throw new Error("HTTP "+res.status);
-    setSyncStatus("Synced · "+syncTime());
+    setSyncStatus("Synced · "+syncTime(),"ok");
   }catch{
-    setSyncStatus("Offline — saved locally");
+    setSyncStatus("Offline — saved locally","offline");
   }
 }
 async function pullSync(){
-  if(!syncKey)return;
-  setSyncStatus("Syncing…");
+  if(!syncKey){setSyncStatus("Not connected (local-only)","disconnected");return}
+  setSyncStatus("Syncing…","syncing");
   try{
     const res=await fetch(SYNC_API,{headers:{"X-Sync-Key":syncKey}});
-    if(res.status===401){setSyncStatus("Invalid sync key");return}
+    if(res.status===401){setSyncStatus("Invalid sync key","invalid");return}
     if(!res.ok)throw new Error("HTTP "+res.status);
     const rem=await res.json();
     const needPush=mergeRemote(rem);
     if(needPush)await pushSync();
-    else setSyncStatus("Synced · "+syncTime());
+    else setSyncStatus("Synced · "+syncTime(),"ok");
   }catch{
-    setSyncStatus("Offline — saved locally");
+    setSyncStatus("Offline — saved locally","offline");
   }
 }
 function schedulePush(){if(!syncKey)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,400)}
@@ -699,6 +717,7 @@ function h(tag,props={},...kids){
 const params=new URLSearchParams(location.search);
 if(params.get("sync")){
   syncKey=params.get("sync").trim();
+  syncState="syncing";syncStatus="Connecting…";
   ls.set("gs-sync-key",syncKey);
   params.delete("sync");
   const clean=location.pathname+(params.toString()?"?"+params.toString():"")+location.hash;
@@ -1010,7 +1029,7 @@ function renderProg(){
               syncKey=v;ls.set("gs-sync-key",syncKey);pullSync();render();
             }},syncKey?"Sync Now":"Connect")
           ];
-          if(syncKey)btns.push(h("button",{class:"btn small",onclick:()=>{syncKey="";ls.set("gs-sync-key","");setSyncStatus("Not connected (local-only)");render()}},"Disconnect"));
+          if(syncKey)btns.push(h("button",{class:"btn small",onclick:()=>{syncKey="";ls.set("gs-sync-key","");setSyncStatus("Not connected (local-only)","disconnected");render()}},"Disconnect"));
           return h("div",{class:"row"},keyIn,...btns);
         })(),
         h("div",{class:"row"},
@@ -1216,7 +1235,9 @@ document.getElementById("dock-voice").onclick=()=>{
 };
 syncSoundBtn();
 
+document.getElementById("sync-flag").onclick=()=>setTab("prog");
 render();
+updateSyncFlag();
 if(syncKey)pullSync();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&syncKey)pullSync()});
 window.addEventListener("online",()=>{if(syncKey)pullSync()});
