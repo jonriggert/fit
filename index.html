@@ -353,7 +353,7 @@ const IMG_MAP = window.__IMG_MAP || {
   curl:["images/curl_a.jpg","images/curl_b.jpg"],
   ohp:["images/ohp_a.jpg","images/ohp_b.jpg"],
   face:["images/face_a.jpg","images/face_b.jpg"],
-  thrust:["images/thrust_a.jpg","images/thrust_b.jpg"],
+  bridge:["images/bridge_a.jpg","images/bridge_b.jpg"],
   carry:["images/carry_a.jpg","images/carry_b.jpg"]
 };
 const POSE_LABELS = {
@@ -367,7 +367,7 @@ const POSE_LABELS = {
   curl:["1 · Arms Extended","2 · Curl Up"],
   ohp:["1 · Neutral Start","2 · Press Overhead"],
   face:["1 · Straight Plank","2 · High Face Pull"],
-  thrust:["1 · Hips Down","2 · Flat Bridge"],
+  bridge:["1 · Back Flat on Mat","2 · Bridge & Squeeze"],
   carry:["1 · Right Hand","2 · Left Hand"]
 };
 
@@ -522,12 +522,12 @@ const EX={
       "Pause 1 second squeezing between your shoulder blades, then extend smoothly."
     ]
   },
-  thrust:{
-    name:"Dumbbell Hip Thrust",muscle:"Glutes & Hamstrings",
-    chip:"Upper back on bench · Flat bridge",log:"wr",eq:"db",rest:75,
+  bridge:{
+    name:"Floor Glute Bridge",muscle:"Glutes & Hamstrings",
+    chip:"Back flat · Drive through heels",log:"wr",eq:"db",rest:75,
     cues:[
-      "Upper back against the bench edge, one dumbbell padded across your hips.",
-      "Drive through heels to a flat tabletop bridge, chin gently tucked."
+      "Lie flat on the mat, knees bent and heels planted, holding one dumbbell across your hip crease.",
+      "Drive through your heels to a straight line (knees to shoulders) and squeeze glutes 1 second — graduate to Dumbbell RDLs once 35+ lb feels easy."
     ]
   },
   carry:{
@@ -544,8 +544,8 @@ const RESET_KEYS=["couch","book","pec","wallslide"];
 const WORK={
   A:{title:"Workout A",sub:"Pair 1: Bench + TRX Row · Pair 2: TRX Squat + Curls (~16 min)",
      pairs:[{m:["bench","row"],r:3,within:40,after:90},{m:["squat","curl"],r:3,within:35,after:75}]},
-  B:{title:"Workout B",sub:"Pair 1: Scaption Press + Face Pull · Pair 2: Hip Thrust + Carry (~16 min)",
-     pairs:[{m:["ohp","face"],r:3,within:40,after:90},{m:["thrust","carry"],r:3,within:35,after:75}]}
+  B:{title:"Workout B",sub:"Pair 1: Scaption Press + Face Pull · Pair 2: Floor Bridge + Carry (~16 min)",
+     pairs:[{m:["ohp","face"],r:3,within:40,after:90},{m:["bridge","carry"],r:3,within:35,after:75}]}
 };
 for(const w in WORK)WORK[w].list=WORK[w].pairs.flatMap(p=>p.m);
 const PAIRS={};for(const w in WORK){PAIRS[w]={};WORK[w].pairs.forEach(p=>p.m.forEach(k=>PAIRS[w][k]=p))}
@@ -602,7 +602,7 @@ function nightMode(withToday){
 function weekCount(){const ws=weekStart();return state.sessions.filter(s=>parseDay(s.date)>=ws).length}
 function lastFor(ex){const s=sorted().reverse().find(x=>x.sets&&x.sets[ex]&&x.sets[ex].some(r=>r.w||r.r));return s?{date:s.date,sets:s.sets[ex],short:!!s.short}:null}
 
-const START={bench:"20",ohp:"15",curl:"15",thrust:"25",carry:"25",row:"10",face:"10",squat:"1"};
+const START={bench:"20",ohp:"15",curl:"15",bridge:"15",carry:"25",row:"10",face:"10",squat:"1"};
 function range(k,load){const top=k==="curl"&&parseFloat(load)>=25?15:12;return [8,top]}
 function stepLoadList(k){
   const e=EX[k];
@@ -930,11 +930,11 @@ function renderProg(){
     h("div",{class:"cards-grid"},
       h("div",{class:"section"},h("div",{class:"eyebrow"},"Working Weights (Target: +4 Steps by Jun 2027)"),h("div",{class:"hist"},best.flat().map(t=>h("span",{},t)))),
       h("div",{class:"section"},
-        h("div",{class:"eyebrow"},"Garage NFC & Backup"),
-        h("p",{class:"note"},"Garage NFC URL: https://fit.jonriggert.com/?nfc=1"),
+        h("div",{class:"eyebrow"},"Device Storage & Backup"),
+        h("p",{class:"note"},"Weights and sessions save automatically in this browser. Export/Import is only needed if you switch phones or clear Safari data."),
         h("div",{class:"row"},
-          h("button",{class:"btn small",onclick:exportBackup},"Export JSON Backup"),
-          h("button",{class:"btn small",onclick:()=>fileIn.click()},"Import JSON Backup"),
+          h("button",{class:"btn small",onclick:exportBackup},"Export Backup"),
+          h("button",{class:"btn small",onclick:()=>fileIn.click()},"Import Backup"),
           fileIn
         ),
         bkMsg
